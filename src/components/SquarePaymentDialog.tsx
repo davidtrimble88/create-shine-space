@@ -48,6 +48,10 @@ interface Props {
   feeToken?: string;
   attemptTracking?: { attemptId: string | null; visitorId: string | null };
 
+  /** Charges something that isn't a course (e.g. office "Other Payments"). Replaces the course charge call. */
+  charge?: (sourceId: string) => Promise<{ data: unknown; error: unknown }>;
+  /** What the money is for, shown in the dialog and phone script instead of course details. */
+  purposeLabel?: string;
   /** Staff-taken card-not-present payment: shows the phone authorization script. */
   phoneAuthorization?: boolean;
   onSuccess: (paymentId: string) => void;
@@ -56,7 +60,7 @@ interface Props {
 }
 
 export const SquarePaymentDialog = ({
-  open, onOpenChange, region, amountCents, amountLabel, bookingPayload, discount, feeToken, attemptTracking, phoneAuthorization, onSuccess, onFailure,
+  open, onOpenChange, region, amountCents, amountLabel, bookingPayload, discount, feeToken, attemptTracking, charge, purposeLabel, phoneAuthorization, onSuccess, onFailure,
 
 }: Props) => {
   const cardContainerRef = useRef<HTMLDivElement | null>(null);
@@ -178,7 +182,9 @@ export const SquarePaymentDialog = ({
       const sourceId = result.token;
 
       failureStage = "request";
-      const { data, error } = feeToken
+      const { data, error } = charge
+        ? ((await charge(sourceId)) as { data: any; error: any })
+        : feeToken
         ? await supabase.functions.invoke("square-charge-fee", { body: { token: feeToken, sourceId } })
         : await supabase.functions.invoke("square-charge", {
             body: { sourceId, region, amountCents, booking: bookingPayload, discount, attemptTracking },
@@ -208,7 +214,7 @@ export const SquarePaymentDialog = ({
         throw new Error((data as any).error);
       }
 
-      toast({ title: "Payment successful", description: "Your spot is reserved." });
+      toast({ title: "Payment successful", description: purposeLabel ? "The payment has been recorded." : "Your spot is reserved." });
       onSuccess((data as any).paymentId);
       onOpenChange(false);
     } catch (e) {
@@ -227,7 +233,7 @@ export const SquarePaymentDialog = ({
         <DialogHeader>
           <DialogTitle>Complete Payment</DialogTitle>
           <DialogDescription>
-            Securely charged via Square — {amountLabel} for your course.
+            Securely charged via Square — {amountLabel} {purposeLabel ? `for ${purposeLabel}` : "for your course"}.
           </DialogDescription>
         </DialogHeader>
 
@@ -251,10 +257,16 @@ export const SquarePaymentDialog = ({
             <p className="text-sm text-muted-foreground leading-relaxed">
               “This call may be documented for accuracy. I’m going to read a short payment authorization.
               You, {String(bookingPayload.first_name ?? "")} {String(bookingPayload.last_name ?? "")}, are authorizing
-              Learn To Ride VC to charge your card a one-time amount of {amountLabel} for the
-              {" "}{String(bookingPayload.course ?? "motorcycle training")} course on
-              {" "}{String(bookingPayload.schedule_date ?? "the selected date")} at
-              {" "}{String(bookingPayload.location_label ?? "our training location")}.
+              Learn To Ride VC to charge your card a one-time amount of {amountLabel}
+              {purposeLabel ? (
+                <> for {purposeLabel}.</>
+              ) : (
+                <>
+                  {" "}for the {String(bookingPayload.course ?? "motorcycle training")} course on
+                  {" "}{String(bookingPayload.schedule_date ?? "the selected date")} at
+                  {" "}{String(bookingPayload.location_label ?? "our training location")}.
+                </>
+              )}
               You confirm you are the authorized cardholder or have the cardholder’s permission to use this card,
               and that the billing information you provide is accurate. This charge will appear on your statement as
               Learn To Ride VC. Payment is subject to our cancellation and refund policy available at

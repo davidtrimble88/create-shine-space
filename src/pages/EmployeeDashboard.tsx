@@ -30,6 +30,7 @@ import AdminDiscounts from "@/components/admin/AdminDiscounts";
 import WorkLog from "@/components/admin/WorkLog";
 import SubCoverage from "@/components/admin/SubCoverage";
 import ScheduleReporting from "@/components/admin/ScheduleReporting";
+import OtherPayments from "@/components/admin/OtherPayments";
 
 import SignedWaivers from "@/components/admin/SignedWaivers";
 import RegistrationIssues from "@/components/admin/RegistrationIssues";
@@ -37,7 +38,7 @@ import RegistrationIssues from "@/components/admin/RegistrationIssues";
 import NotificationBell from "@/components/admin/NotificationBell";
 import MessagingCenter from "@/components/admin/MessagingCenter";
 import DashboardTour from "@/components/admin/DashboardTour";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Receipt } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { trackPresence } from "@/lib/employeePresence";
 import Seo from "@/components/Seo";
@@ -66,6 +67,7 @@ const tabs = [
   { id: "roles", label: "Role Permissions", icon: KeyRound, group: "team", roles: ["owner"] },
 
   { id: "earnings", label: "Financial", icon: DollarSign, group: "business", roles: ["owner"] },
+  { id: "other-payments", label: "Other Payments", icon: Receipt, group: "business", roles: ["owner", "admin"] },
   { id: "discounts", label: "Discounts", icon: Ticket, group: "business", roles: ["owner", "admin"] },
   { id: "payment-settings", label: "Payment Settings", icon: CreditCard, group: "business", roles: ["owner"] },
   { id: "analytics", label: "Website Analytics", icon: BarChart3, group: "business", roles: ["owner"] },
@@ -777,6 +779,7 @@ const EmployeeDashboard = () => {
           {activeTab === "earnings" && <EarningsAnalytics />}
           {activeTab === "payment-settings" && <PaymentSettings />}
           {activeTab === "discounts" && <AdminDiscounts />}
+          {activeTab === "other-payments" && <OtherPayments />}
           {activeTab === "rosters" && <ClassRosters />}
           {activeTab === "files" && <AdminFiles />}
           {activeTab === "it-tickets" && <ITTickets />}

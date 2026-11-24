@@ -22,3 +22,9 @@
 - [x] Red alert for owners/admins on every dashboard page listing classes with no seat limit, with set-limit controls.
 - [x] Require a seat limit when adding or editing a class; red "No seat limit" tag in the class list.
 - [ ] Owner to enter the real seat limits for the 14 flagged classes (not guessed).
+
+# Other Payments (non-class)
+
+- [x] Owner/admin screen to take card, cash or check payments not for a class, with required purpose.
+- [x] Refuse class registrations and point staff to the registration process.
+- [x] Permanent records list + totals on the Financial tab.

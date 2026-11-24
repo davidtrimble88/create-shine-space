@@ -81,6 +81,7 @@ const siteRegion = (label: string | null | undefined) => (label || "").split(" â
 const EarningsAnalytics = () => {
   const [rows, setRows] = useState<EarningRow[]>([]);
   const [fees, setFees] = useState<FeeRow[]>([]);
+  const [otherPayments, setOtherPayments] = useState<{ amount_cents: number }[]>([]);
   const [txByBooking, setTxByBooking] = useState<Record<string, number>>({});
   const [txDateByBooking, setTxDateByBooking] = useState<Record<string, string>>({});
   const [ops, setOps] = useState<OpsStats>({
@@ -294,6 +295,21 @@ const EarningsAnalytics = () => {
       }
       setRows(bookingRows);
       setFees((feesRes.data as unknown as FeeRow[]) || []);
+      // Non-class payments (e.g. expedited shipping) taken on the Other Payments screen.
+      const otherRows: { amount_cents: number }[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data: op, error } = await supabase
+          .from("other_payments")
+          .select("id, amount_cents")
+          .gte("created_at", from)
+          .lt("created_at", to)
+          .order("id", { ascending: true })
+          .range(offset, offset + 999);
+        if (error || !op) break;
+        otherRows.push(...op);
+        if (op.length < 1000) break;
+      }
+      setOtherPayments(otherRows);
       setTxByBooking(txMap);
       setTxDateByBooking(txDate);
 
@@ -362,6 +378,7 @@ const EarningsAnalytics = () => {
 
   // Fees
   const feeTotal = fees.reduce((s, f) => s + f.amount_cents, 0) / 100;
+  const otherTotal = otherPayments.reduce((s, o) => s + o.amount_cents, 0) / 100;
   const groupFees = (key: (f: FeeRow) => string) => {
     const m: Record<string, { total: number; count: number }> = {};
     fees.forEach((f) => {
@@ -713,7 +730,7 @@ const EarningsAnalytics = () => {
 
       {/* Fees & Combined Revenue */}
       <h2 className="text-lg font-semibold text-foreground mb-3">Fees &amp; Combined Revenue</h2>
-      <div className="grid md:grid-cols-3 gap-6 mb-6">
+      <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
         <div className="bg-card border border-border rounded-xl p-6">
           <p className="text-3xl font-bold text-foreground">${feeTotal.toFixed(2)}</p>
           <p className="text-sm text-muted-foreground mt-1">Fees Collected ({fees.length})</p>
@@ -723,7 +740,11 @@ const EarningsAnalytics = () => {
           <p className="text-sm text-muted-foreground mt-1">Registrations ({transactionCount})</p>
         </div>
         <div className="bg-card border border-border rounded-xl p-6">
-          <p className="text-3xl font-bold text-foreground">${(totalEarnings + feeTotal).toFixed(2)}</p>
+          <p className="text-3xl font-bold text-foreground">${otherTotal.toFixed(2)}</p>
+          <p className="text-sm text-muted-foreground mt-1">Other Payments, not for a class ({otherPayments.length})</p>
+        </div>
+        <div className="bg-card border border-border rounded-xl p-6">
+          <p className="text-3xl font-bold text-foreground">${(totalEarnings + feeTotal + otherTotal).toFixed(2)}</p>
           <p className="text-sm text-muted-foreground mt-1">Combined Revenue (all up)</p>
         </div>
       </div>

@@ -1313,6 +1313,69 @@ export type Database = {
         }
         Relationships: []
       }
+      other_payments: {
+        Row: {
+          amount_cents: number
+          card_brand: string | null
+          card_last4: string | null
+          category: string
+          check_number: string | null
+          created_at: string
+          id: string
+          method: string
+          payer_email: string | null
+          payer_name: string
+          payer_phone: string | null
+          provider_payment_id: string | null
+          purpose: string
+          region: string
+          status: string
+          taken_by: string
+          taken_by_name: string | null
+          transaction_id: string | null
+        }
+        Insert: {
+          amount_cents: number
+          card_brand?: string | null
+          card_last4?: string | null
+          category: string
+          check_number?: string | null
+          created_at?: string
+          id?: string
+          method: string
+          payer_email?: string | null
+          payer_name: string
+          payer_phone?: string | null
+          provider_payment_id?: string | null
+          purpose: string
+          region?: string
+          status?: string
+          taken_by: string
+          taken_by_name?: string | null
+          transaction_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          card_brand?: string | null
+          card_last4?: string | null
+          category?: string
+          check_number?: string | null
+          created_at?: string
+          id?: string
+          method?: string
+          payer_email?: string | null
+          payer_name?: string
+          payer_phone?: string | null
+          provider_payment_id?: string | null
+          purpose?: string
+          region?: string
+          status?: string
+          taken_by?: string
+          taken_by_name?: string | null
+          transaction_id?: string | null
+        }
+        Relationships: []
+      }
       page_views: {
         Row: {
           created_at: string
