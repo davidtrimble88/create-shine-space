@@ -92,6 +92,9 @@ export function buildConfirmationRequest(b: ConfirmationBooking, s: Confirmation
 }
 
 // deno-lint-ignore no-explicit-any
+const env = (k: string): string => (globalThis as any).Deno?.env?.get(k) ?? "";
+
+// deno-lint-ignore no-explicit-any
 export async function sendRegistrationConfirmationForBooking(admin: any, bookingId: string): Promise<boolean> {
   try {
     const { data: b } = await admin
@@ -105,11 +108,11 @@ export async function sendRegistrationConfirmationForBooking(admin: any, booking
       const { data } = await admin.from("schedules").select("group_name, schedule, price").eq("id", b.schedule_id).maybeSingle();
       s = data ?? null;
     }
-    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-auto-email`, {
+    const res = await fetch(`${env("SUPABASE_URL")}/functions/v1/send-auto-email`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+        apikey: env("SUPABASE_ANON_KEY"),
       },
       body: JSON.stringify(buildConfirmationRequest(b, s)),
     });
