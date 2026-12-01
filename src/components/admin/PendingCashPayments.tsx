@@ -1,3 +1,4 @@
+import { assertAutoEmailSent } from "@/lib/autoEmail";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -165,9 +166,11 @@ const PendingCashPayments = ({ onBack }: Props) => {
     }
 
     // Send the standard registration confirmation now that they're truly booked.
+    let confirmationSent = false;
+    const paidEmail = payTarget.email;
     try {
       const guardianEmail = (payTarget.guardian_email || "").trim();
-      await sendRegistrationConfirmation({
+      confirmationSent = await sendRegistrationConfirmation({
         email: payTarget.email,
         firstName: payTarget.first_name,
         lastName: payTarget.last_name,
@@ -194,6 +197,13 @@ const PendingCashPayments = ({ onBack }: Props) => {
         ? "Student moved to the new class and added to that roster."
         : "Student is now confirmed on the roster.",
     });
+    if (!confirmationSent) {
+      toast({
+        title: "Confirmation email NOT sent",
+        description: `Payment is recorded, but the confirmation for ${paidEmail} did not go out. Resend it from Bookings.`,
+        variant: "destructive",
+      });
+    }
     load();
   };
 
@@ -213,7 +223,7 @@ const PendingCashPayments = ({ onBack }: Props) => {
       if (tokErr) throw tokErr;
       const sched = b.schedule_id ? scheduleById[b.schedule_id] : undefined;
       const guardianEmail = (b.guardian_email || "").trim();
-      const { error } = await supabase.functions.invoke("send-auto-email", {
+      const { data: emailResult, error } = await supabase.functions.invoke("send-auto-email", {
         body: {
           trigger_event: "cash_payment_hold",
           recipientEmail: b.email,
@@ -235,7 +245,7 @@ const PendingCashPayments = ({ onBack }: Props) => {
           },
         },
       });
-      if (error) throw error;
+      assertAutoEmailSent(emailResult, error);
       toast({ title: "Pay link sent", description: `When ${b.first_name} pays, they'll be added to the roster automatically.` });
     } catch (e) {
       toast({ title: "Could not send link", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });

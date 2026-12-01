@@ -1,3 +1,4 @@
+import { assertAutoEmailSent } from "@/lib/autoEmail";
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -1048,7 +1049,7 @@ const ClassRosters = () => {
       const amountLabel = (amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
       const feeLabel = feeType === "reschedule" ? "rescheduling fee" : "course fee";
       const guardianEmail = (feeLinkFor.guardian_email || "").trim();
-      const { error } = await supabase.functions.invoke("send-auto-email", {
+      const { data: emailResult, error } = await supabase.functions.invoke("send-auto-email", {
         body: {
           trigger_event: "fee_payment_link",
           recipientEmail: feeLinkFor.email,
@@ -1070,7 +1071,7 @@ const ClassRosters = () => {
           },
         },
       });
-      if (error) throw error;
+      assertAutoEmailSent(emailResult, error);
       setFeeStatuses(prev => ({
         ...prev,
         [feeLinkFor.id]: {
@@ -1847,7 +1848,7 @@ const ClassRosters = () => {
     }
 
     try {
-      await supabase.functions.invoke("send-auto-email", {
+      const { data: dlResult, error: dlError } = await supabase.functions.invoke("send-auto-email", {
         body: {
           trigger_event: "dl389_ready",
           recipientEmail: booking.email,
@@ -1869,8 +1870,10 @@ const ClassRosters = () => {
           },
         },
       });
+      assertAutoEmailSent(dlResult, dlError);
     } catch (e) {
       console.warn("DL389 ready email failed to dispatch:", e);
+      toast.error(`Certificate-ready email to ${booking.email} was NOT sent. ${e instanceof Error ? e.message : ""}`);
     }
   };
 

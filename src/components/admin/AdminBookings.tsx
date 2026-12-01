@@ -1,3 +1,4 @@
+import { assertAutoEmailSent } from "@/lib/autoEmail";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetchAllRows";
@@ -225,11 +226,11 @@ const AdminBookings = () => {
 
   // Send the same registration confirmation students get when booking online.
   // Retest bookings are skipped for now; a dedicated retest email will be built later.
-  // Resolves false when the email was not actually sent.
-  const sendConfirmationForBooking = async (payload: Record<string, unknown>): Promise<boolean> => {
-    if (payload.is_retest) return false;
+  // Resolves false when the email was not actually sent, null when none is due.
+  const sendConfirmationForBooking = async (payload: Record<string, unknown>): Promise<boolean | null> => {
+    if (payload.is_retest) return null;
     const email = String(payload.email || "").trim();
-    if (!email || email.toLowerCase() === "retest@placeholder.com") return false;
+    if (!email || email.toLowerCase() === "retest@placeholder.com") return null;
     const sched = schedules.find(s => s.id === payload.schedule_id);
     const guardianEmail = String(payload.guardian_email || "").trim();
     const additionalRecipients =
@@ -253,6 +254,19 @@ const AdminBookings = () => {
     });
   };
 
+  // After a booking is saved: warn staff when the confirmation did not go out.
+  const sendConfirmationOrWarn = (payload: Record<string, unknown>) => {
+    void sendConfirmationForBooking(payload).then((sent) => {
+      if (sent === false) {
+        toast({
+          title: "Confirmation email NOT sent",
+          description: `The booking is saved, but the confirmation for ${String(payload.email || "the student")} did not go out. Use the envelope button in Bookings to resend it.`,
+          variant: "destructive",
+        });
+      }
+    });
+  };
+
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [formsLinkPrompt, setFormsLinkPrompt] = useState<{ open: boolean; booking: Booking | null }>({ open: false, booking: null });
 
@@ -260,7 +274,7 @@ const AdminBookings = () => {
     setResendingId(b.id);
     try {
       const sent = await sendConfirmationForBooking(b as unknown as Record<string, unknown>);
-      if (sent) {
+      if (sent === true) {
         toast({ title: "Email sent", description: `Registration confirmation resent to ${b.email}.` });
       } else {
         toast({
@@ -296,7 +310,7 @@ const AdminBookings = () => {
 
       const formsLink = `${window.location.origin}/complete-forms?token=${token}`;
       const guardianEmail = (b.guardian_email || "").trim();
-      const { error } = await supabase.functions.invoke("send-auto-email", {
+      const { data: emailResult, error } = await supabase.functions.invoke("send-auto-email", {
         body: {
           trigger_event: "forms_link",
           recipientEmail: b.email,
@@ -315,7 +329,7 @@ const AdminBookings = () => {
           },
         },
       });
-      if (error) throw error;
+      assertAutoEmailSent(emailResult, error);
       toast({ title: "Forms link sent", description: `${b.email} can now e-sign their forms online.` });
     } catch (e) {
       toast({ title: "Send failed", description: e instanceof Error ? e.message : "Could not send forms link.", variant: "destructive" });
@@ -362,7 +376,7 @@ const AdminBookings = () => {
       const payLink = `${window.location.origin}/pay-fee?token=${token}`;
       const amountLabel = (amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
       const guardianEmail = (b.guardian_email || "").trim();
-      const { error } = await supabase.functions.invoke("send-auto-email", {
+      const { data: emailResult, error } = await supabase.functions.invoke("send-auto-email", {
         body: {
           trigger_event: "fee_payment_link",
           recipientEmail: b.email,
@@ -384,7 +398,7 @@ const AdminBookings = () => {
           },
         },
       });
-      if (error) throw error;
+      assertAutoEmailSent(emailResult, error);
       toast({ title: "Payment link sent", description: `${amountLabel} link emailed to ${b.email}.` });
       setPayLinkFor(null);
     } catch (e) {
@@ -602,7 +616,7 @@ const AdminBookings = () => {
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } else {
-      void sendConfirmationForBooking(basePayload);
+      sendConfirmationOrWarn(basePayload);
       toast({ title: "Student Added", description: `${form.first_name} ${form.last_name} has been booked.` });
       setForm({ schedule_id: "", rider_track: "irc", bike_year: "", bike_make: "", bike_model: "", first_name: "", middle_name: "", last_name: "", preferred_name: "", email: "", phone: "", gender: "", date_of_birth: "", address: "", city: "", state: "", zip: "", license_number: "", issuing_country: "US", issuing_state: "", license_expiration: "", referral_source: "", emergency_contact_name: "", emergency_contact_relationship: "", emergency_contact_phone: "", guardian_name: "", guardian_relationship: "", guardian_phone: "", guardian_email: "" });
       setStudentPaymentCollected(false);
@@ -677,7 +691,7 @@ const AdminBookings = () => {
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } else {
-      void sendConfirmationForBooking(basePayload);
+      sendConfirmationOrWarn(basePayload);
       toast({ title: "Retest Student Added", description: `${retestForm.first_name} ${retestForm.last_name} added for retest.` });
       setRetestForm({ schedule_id: "", first_name: "", last_name: "", phone: "", license_number: "", date_of_birth: "" });
       setRetestPaymentCollected(false);
@@ -701,7 +715,7 @@ const AdminBookings = () => {
       toast({ title: "Payment received", description: "Student has been booked and marked paid." });
     }
     if (chargePayload) {
-      void sendConfirmationForBooking(chargePayload);
+      sendConfirmationOrWarn(chargePayload);
       promptSendFormsLink(chargePayload as unknown as Booking);
     }
     setChargeOpen(false);

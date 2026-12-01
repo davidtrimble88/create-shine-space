@@ -1,3 +1,4 @@
+import { assertAutoEmailSent } from "@/lib/autoEmail";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -238,7 +239,7 @@ const FormsDropOff = () => {
     try {
       const formsLink = await createToken(b);
       const guardianEmail = (b.guardian_email || "").trim();
-      const { error } = await supabase.functions.invoke("send-auto-email", {
+      const { data: emailResult, error } = await supabase.functions.invoke("send-auto-email", {
         body: {
           trigger_event: "forms_link",
           recipientEmail: b.email,
@@ -257,7 +258,7 @@ const FormsDropOff = () => {
           },
         },
       });
-      if (error) throw error;
+      assertAutoEmailSent(emailResult, error);
       toast({ title: "Reminder sent", description: `Forms link emailed to ${b.email}.` });
       load();
     } catch (e) {

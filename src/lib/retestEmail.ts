@@ -1,3 +1,4 @@
+import { autoEmailProblem } from "@/lib/autoEmail";
 import { supabase } from "@/integrations/supabase/client";
 import { classEndDate } from "@/lib/classDates";
 import { formatScheduleDate } from "@/lib/registrationEmail";
@@ -94,6 +95,7 @@ export const sendRetestScheduledEmail = async (payload: RetestEmailPayload) => {
     },
   });
 
-  if (error) return { skipped: true as const, reason: error.message };
+  const problem = autoEmailProblem(data, error);
+  if (problem) return { skipped: true as const, reason: problem };
   return { sent: true as const, data };
 };

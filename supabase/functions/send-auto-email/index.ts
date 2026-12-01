@@ -277,7 +277,7 @@ Deno.serve(async (req) => {
     // Send through managed email delivery.
     try {
       const idempotencyKey = `auto-${trigger_event}-${recipientEmail}-${Date.now()}`;
-      await sendManagedEmail(supabase, {
+      const primary = await sendManagedEmail(supabase, {
         to: recipientEmail,
         subject,
         text: htmlToPlainText(body),
@@ -285,6 +285,13 @@ Deno.serve(async (req) => {
         label: `auto_${trigger_event}`,
         idempotencyKey,
       });
+      // A blocked address (earlier bounce/unsubscribe) is not a sent email.
+      if (!primary.sent) {
+        console.error("[send-auto-email] recipient blocked, email NOT sent", { trigger_event, recipientEmail });
+        return new Response(JSON.stringify({ skipped: true, reason: "recipient_suppressed" }), {
+          headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
 
       // CC the office on every auto-generated email by sending a copy.
       const ccEmail = "Office@LearnToRidevc.com";

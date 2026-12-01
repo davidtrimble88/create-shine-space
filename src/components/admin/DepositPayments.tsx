@@ -1,3 +1,4 @@
+import { assertAutoEmailSent } from "@/lib/autoEmail";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -214,7 +215,7 @@ const DepositPayments = ({ onBack }: Props) => {
       if (insErr) throw insErr;
       const payLink = `${window.location.origin}/pay-fee?token=${token}`;
       const guardianEmail = (b.guardian_email || "").trim();
-      const { error } = await supabase.functions.invoke("send-auto-email", {
+      const { data: emailResult, error } = await supabase.functions.invoke("send-auto-email", {
         body: {
           trigger_event: "fee_payment_link",
           recipientEmail: b.email,
@@ -236,7 +237,7 @@ const DepositPayments = ({ onBack }: Props) => {
           },
         },
       });
-      if (error) throw error;
+      assertAutoEmailSent(emailResult, error);
       toast({ title: "Link sent", description: `Balance payment link sent to ${b.email}.` });
     } catch (e) {
       toast({ title: "Send failed", description: e instanceof Error ? e.message : "Could not send the link", variant: "destructive" });
