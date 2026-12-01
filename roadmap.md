@@ -28,3 +28,7 @@
 - [x] Owner/admin screen to take card, cash or check payments not for a class, with required purpose.
 - [x] Refuse class registrations and point staff to the registration process.
 - [x] Permanent records list + totals on the Financial tab.
+
+# Confirmation emails not arriving (Dec 1 report)
+
+- [ ] Find why students aren't receiving registration confirmation emails and fix it.
