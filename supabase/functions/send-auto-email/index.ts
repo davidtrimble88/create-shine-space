@@ -9,6 +9,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendManagedEmail } from "../_shared/managed-email.ts";
 import { labelRegistrationSchedule } from "../_shared/registration-schedule.ts";
+import { pickTemplate } from "../_shared/email-template-match.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -97,19 +98,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    const score = (t: any) => {
-      const locOk = !t.match_location || t.match_location === location;
-      const grpOk = !t.match_group || t.match_group === groupName;
-      const crsOk = !t.match_course || t.match_course === course;
-      if (!locOk || !grpOk || !crsOk) return -1;
-      return (t.match_course ? 4 : 0) + (t.match_location ? 2 : 0) + (t.match_group ? 1 : 0);
-    };
-    const tpl = candidates
-      .map((t) => ({ t, s: score(t) }))
-      .filter((x) => x.s >= 0)
-      .sort((a, b) => b.s - a.s)[0]?.t;
+    const tpl: any = pickTemplate(candidates as any[], { location, groupName, course });
 
     if (!tpl) {
+      console.error("[send-auto-email] no template matches, email NOT sent", { trigger_event, recipientEmail, location, groupName, course });
       return new Response(JSON.stringify({ skipped: true, reason: "no_matching_template" }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });

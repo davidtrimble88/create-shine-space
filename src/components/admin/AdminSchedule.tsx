@@ -366,9 +366,11 @@ const AdminSchedule = () => {
     }
     // New class: every seat is open. Existing class: open seats are recounted after saving.
     const { spots_available: _spots, ...rest } = form;
+    // Stray spaces in a group name once stopped the class's confirmation emails from matching.
+    const groupName = (form.group_name ?? "").trim().replace(/\s+/g, " ");
     const payload = editingId
-      ? { ...rest, group_name: form.group_name || null, total_seats: seatLimit }
-      : { ...rest, group_name: form.group_name || null, total_seats: seatLimit, spots_available: seatLimit };
+      ? { ...rest, group_name: groupName || null, total_seats: seatLimit }
+      : { ...rest, group_name: groupName || null, total_seats: seatLimit, spots_available: seatLimit };
 
     // Check for duplicate: same location + group + date
     let dupQuery = supabase
@@ -378,8 +380,8 @@ const AdminSchedule = () => {
       .eq("date", form.date)
       .eq("course", form.course);
 
-    if (form.group_name) {
-      dupQuery = dupQuery.eq("group_name", form.group_name);
+    if (groupName) {
+      dupQuery = dupQuery.eq("group_name", groupName);
     }
 
     if (editingId) {

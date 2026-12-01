@@ -85,6 +85,7 @@ export const sendRegistrationConfirmation = async (payload: RegistrationEmailPay
     if (error) throw error;
     if (data && typeof data === "object" && "skipped" in data && (data as any).skipped) {
       console.warn("Auto email was skipped:", data);
+      return false;
     }
     return true;
   } catch (e) {

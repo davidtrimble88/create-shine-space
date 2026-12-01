@@ -225,17 +225,18 @@ const AdminBookings = () => {
 
   // Send the same registration confirmation students get when booking online.
   // Retest bookings are skipped for now; a dedicated retest email will be built later.
-  const sendConfirmationForBooking = async (payload: Record<string, unknown>) => {
-    if (payload.is_retest) return;
+  // Resolves false when the email was not actually sent.
+  const sendConfirmationForBooking = async (payload: Record<string, unknown>): Promise<boolean> => {
+    if (payload.is_retest) return false;
     const email = String(payload.email || "").trim();
-    if (!email || email.toLowerCase() === "retest@placeholder.com") return;
+    if (!email || email.toLowerCase() === "retest@placeholder.com") return false;
     const sched = schedules.find(s => s.id === payload.schedule_id);
     const guardianEmail = String(payload.guardian_email || "").trim();
     const additionalRecipients =
       guardianEmail && guardianEmail.toLowerCase() !== email.toLowerCase() ? [guardianEmail] : [];
     const course = String(payload.course || "");
     const location = String(payload.location || "");
-    await sendRegistrationConfirmation({
+    return sendRegistrationConfirmation({
       email,
       firstName: String(payload.first_name || ""),
       lastName: String(payload.last_name || ""),
@@ -258,8 +259,16 @@ const AdminBookings = () => {
   const handleResend = async (b: Booking) => {
     setResendingId(b.id);
     try {
-      await sendConfirmationForBooking(b as unknown as Record<string, unknown>);
-      toast({ title: "Email sent", description: `Registration confirmation resent to ${b.email}.` });
+      const sent = await sendConfirmationForBooking(b as unknown as Record<string, unknown>);
+      if (sent) {
+        toast({ title: "Email sent", description: `Registration confirmation resent to ${b.email}.` });
+      } else {
+        toast({
+          title: "Email NOT sent",
+          description: `The confirmation for ${b.email} did not go out. Check the email address and the class's group name, then try again or report it.`,
+          variant: "destructive",
+        });
+      }
     } catch (e) {
       toast({ title: "Send failed", description: e instanceof Error ? e.message : "Could not resend email.", variant: "destructive" });
     } finally {
