@@ -19,7 +19,8 @@ import PendingCashPayments from "./PendingCashPayments";
 import DepositPayments from "./DepositPayments";
 import { PaymentDialog, type PaymentProvider } from "@/components/PaymentDialog";
 import type { SquareRegion } from "@/components/SquarePaymentDialog";
-import { formatPSTDate } from "@/lib/formatDate";
+import { formatPSTDate, formatPST } from "@/lib/formatDate";
+import { notRescheduledLabel } from "@/lib/notRescheduled";
 import { sendRegistrationConfirmation } from "@/lib/registrationEmail";
 import { useAuth } from "@/contexts/AuthContext";
 import PaymentHistoryDialog from "./PaymentHistoryDialog";
@@ -1582,6 +1583,16 @@ const AdminBookings = () => {
           </DialogHeader>
           {selectedBooking && (
             <div className="space-y-3 text-sm">
+              {selectedBooking.not_rescheduled_at && (
+                <div className="rounded-md border border-accent/40 bg-accent/10 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-accent">Not rescheduled</p>
+                  <p className="font-medium text-foreground">
+                    {notRescheduledLabel(selectedBooking.not_rescheduled_category)}
+                    {selectedBooking.not_rescheduled_reason ? ` — ${selectedBooking.not_rescheduled_reason}` : ""}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Closed {formatPST(selectedBooking.not_rescheduled_at)}</p>
+                </div>
+              )}
               {/* Personal Info */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

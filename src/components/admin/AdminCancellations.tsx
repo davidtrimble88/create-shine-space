@@ -12,8 +12,12 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, AlertTriangle, Ban, CalendarClock, RotateCcw, CheckCircle2 } from "lucide-react";
-import type { Tables } from "@/integrations/supabase/types";
+import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
 import { formatPST } from "@/lib/formatDate";
+import {
+  NOT_RESCHEDULED_CATEGORIES, notRescheduledLabel, notRescheduledProblem,
+  notRescheduledSummary, tallyNotRescheduled,
+} from "@/lib/notRescheduled";
 
 type Schedule = Tables<"schedules">;
 type Booking = Tables<"bookings">;
@@ -64,6 +68,15 @@ const AdminCancellations = ({ onBack }: Props) => {
   const [reassignReason, setReassignReason] = useState("");
   const [reassignLocFilter, setReassignLocFilter] = useState<string>("all");
   const [pendingLocFilter, setPendingLocFilter] = useState<string>("all");
+
+  // Mark Resolved dialog: staff must say whether the student was rescheduled.
+  const [resolveDialog, setResolveDialog] = useState<Booking | null>(null);
+  const [resolveOutcome, setResolveOutcome] = useState<"" | "rescheduled" | "not_rescheduled">("");
+  const [resolveCategory, setResolveCategory] = useState("");
+  const [resolveDetails, setResolveDetails] = useState("");
+  const [savingResolve, setSavingResolve] = useState(false);
+  const [notRescheduled, setNotRescheduled] = useState<Booking[]>([]);
+  const [staffNames, setStaffNames] = useState<Record<string, string>>({});
   const [cancelLocFilter, setCancelLocFilter] = useState<string>("all");
 
   // Undo cancellation dialog state
@@ -76,12 +89,18 @@ const AdminCancellations = ({ onBack }: Props) => {
 
   const fetchAll = useCallback(async () => {
     const today = new Date().toISOString().split("T")[0];
-    const [schedRes, cancelRes, bookRes, allSchedRes] = await Promise.all([
+    const [schedRes, cancelRes, bookRes, allSchedRes, notResRes, staffRes] = await Promise.all([
       supabase.from("schedules").select("*").gte("date", today).order("date"),
       supabase.from("schedule_cancellations").select("*").order("cancelled_at", { ascending: false }),
       supabase.from("bookings").select("*").eq("needs_reschedule", true).order("created_at", { ascending: false }),
       supabase.from("schedules").select("*").gte("date", today).order("date"),
+      supabase.from("bookings").select("*").not("not_rescheduled_at", "is", null).order("not_rescheduled_at", { ascending: false }),
+      supabase.from("employees").select("user_id, full_name"),
     ]);
+    if (notResRes.data) setNotRescheduled(notResRes.data);
+    if (staffRes.data) {
+      setStaffNames(Object.fromEntries(staffRes.data.filter(e => e.user_id).map(e => [e.user_id as string, e.full_name])));
+    }
     if (schedRes.data) setSchedules(schedRes.data);
     if (cancelRes.data) setCancellations(cancelRes.data);
     if (bookRes.data) setPendingBookings(bookRes.data);
@@ -284,6 +303,57 @@ const AdminCancellations = ({ onBack }: Props) => {
       return;
     }
     toast({ title: "Resolved", description: "Moved to Evaluation Pending in Class Rosters." });
+    fetchAll();
+  };
+
+  const openResolve = (b: Booking) => {
+    setResolveDialog(b);
+    setResolveOutcome("");
+    setResolveCategory("");
+    setResolveDetails("");
+  };
+
+  const resolveProblem = resolveOutcome === ""
+    ? "Choose Rescheduled or Not rescheduled."
+    : resolveOutcome === "not_rescheduled"
+      ? notRescheduledProblem(resolveCategory, resolveDetails)
+      : null;
+
+  const submitResolve = async () => {
+    if (!resolveDialog || resolveProblem) return;
+    if (resolveOutcome === "rescheduled") {
+      setSavingResolve(true);
+      await clearFlag(resolveDialog.id);
+      setSavingResolve(false);
+      setResolveDialog(null);
+      return;
+    }
+    const summary = notRescheduledSummary(resolveCategory, resolveDetails);
+    const now = new Date().toISOString();
+    const updates: TablesUpdate<"bookings"> = {
+      needs_reschedule: false,
+      not_rescheduled_category: resolveCategory,
+      not_rescheduled_reason: resolveDetails.trim() || null,
+      not_rescheduled_at: now,
+      not_rescheduled_by: user?.id ?? null,
+    };
+    // A student who is not coming back no longer holds a seat. Keep an
+    // earlier drop reason if they were already dropped before being queued.
+    if (!resolveDialog.dropped) {
+      updates.dropped = true;
+      updates.dropped_reason = summary;
+      updates.dropped_at = now;
+      updates.dropped_by = user?.id ?? null;
+    }
+    setSavingResolve(true);
+    const { error } = await supabase.from("bookings").update(updates).eq("id", resolveDialog.id);
+    setSavingResolve(false);
+    if (error) {
+      toast({ title: "Not saved", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Closed as not rescheduled", description: `${resolveDialog.first_name} ${resolveDialog.last_name} was taken off the list and the reason was saved.` });
+    setResolveDialog(null);
     fetchAll();
   };
 
@@ -558,7 +628,7 @@ const AdminCancellations = ({ onBack }: Props) => {
                     <Button size="sm" onClick={() => { setReassignDialog(b); setReassignTarget(""); setReassignReason(b.reschedule_reason ?? ""); setReassignLocFilter("all"); }}>
                       <CalendarClock className="w-3 h-3 mr-1" /> Assign New Class
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => clearFlag(b.id)}>
+                    <Button size="sm" variant="outline" onClick={() => openResolve(b)}>
                       <CheckCircle2 className="w-3 h-3 mr-1" /> Mark Resolved
                     </Button>
                   </div>
@@ -568,6 +638,125 @@ const AdminCancellations = ({ onBack }: Props) => {
           </div>
         )}
       </section>
+
+      {/* Students closed out as not rescheduled */}
+      <section>
+        <h3 className="text-lg font-semibold mb-1">Not Rescheduled ({notRescheduled.length})</h3>
+        <p className="text-sm text-muted-foreground mb-3">
+          Students taken off the list without a new class, and why.
+        </p>
+        {notRescheduled.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No students have been closed out as not rescheduled.</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-2 mb-3">
+              {tallyNotRescheduled(notRescheduled).map(t => (
+                <span key={t.category} className="text-xs px-2 py-1 rounded-full bg-muted text-foreground border border-border">
+                  {t.label}: <span className="font-semibold">{t.count}</span>
+                </span>
+              ))}
+            </div>
+            <div className="space-y-2">
+              {notRescheduled.map(b => (
+                <div key={b.id} className="bg-card border border-border rounded-lg p-3 text-sm">
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div>
+                      <div className="font-semibold">{b.first_name} {b.last_name}</div>
+                      <div className="text-xs text-muted-foreground">{b.email} • {b.phone}</div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        Original class: {courseLabels[b.original_course ?? b.course] ?? (b.original_course ?? b.course)} — {b.original_schedule_date ?? b.schedule_date ?? "—"} — {b.original_location_label ?? b.location_label}
+                      </div>
+                    </div>
+                    <div className="text-xs text-muted-foreground text-right">
+                      {b.not_rescheduled_at ? formatPST(b.not_rescheduled_at) : ""}
+                      {b.not_rescheduled_by && staffNames[b.not_rescheduled_by] ? <div>by {staffNames[b.not_rescheduled_by]}</div> : null}
+                    </div>
+                  </div>
+                  <div className="mt-2">
+                    <span className="font-medium text-accent">{notRescheduledLabel(b.not_rescheduled_category)}</span>
+                    {b.not_rescheduled_reason && <span className="text-foreground"> — {b.not_rescheduled_reason}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Mark Resolved dialog */}
+      <Dialog open={!!resolveDialog} onOpenChange={(o) => { if (!o) setResolveDialog(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Mark Resolved</DialogTitle>
+          </DialogHeader>
+          {resolveDialog && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                How was <span className="font-medium text-foreground">{resolveDialog.first_name} {resolveDialog.last_name}</span> resolved?
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant={resolveOutcome === "rescheduled" ? "default" : "outline"}
+                  aria-pressed={resolveOutcome === "rescheduled"}
+                  onClick={() => setResolveOutcome("rescheduled")}
+                >
+                  Rescheduled
+                </Button>
+                <Button
+                  type="button"
+                  variant={resolveOutcome === "not_rescheduled" ? "default" : "outline"}
+                  aria-pressed={resolveOutcome === "not_rescheduled"}
+                  onClick={() => setResolveOutcome("not_rescheduled")}
+                >
+                  Not rescheduled
+                </Button>
+              </div>
+              {resolveOutcome === "rescheduled" && (
+                <p className="text-sm text-muted-foreground">
+                  The student comes off this list and stays on their class roster under Evaluation Pending. To move them to a different class date, go back and use Assign New Class instead.
+                </p>
+              )}
+              {resolveOutcome === "not_rescheduled" && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="not-rescheduled-category">Why not? (required)</Label>
+                    <Select value={resolveCategory} onValueChange={setResolveCategory}>
+                      <SelectTrigger id="not-rescheduled-category"><SelectValue placeholder="Choose a reason" /></SelectTrigger>
+                      <SelectContent>
+                        {NOT_RESCHEDULED_CATEGORIES.map(c => (
+                          <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="not-rescheduled-details">
+                      Details {resolveCategory === "other" ? "(required)" : "(optional)"}
+                    </Label>
+                    <Textarea
+                      id="not-rescheduled-details"
+                      value={resolveDetails}
+                      onChange={e => setResolveDetails(e.target.value)}
+                      placeholder="e.g. Called three times, no answer"
+                      rows={2}
+                    />
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    The student comes off this list, is marked dropped so they no longer hold a seat, and the reason stays on their record. This does not issue a refund.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResolveDialog(null)}>Go back</Button>
+            <Button onClick={submitResolve} disabled={!!resolveProblem || savingResolve}>
+              {savingResolve ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Reassign dialog */}
       <Dialog open={!!reassignDialog} onOpenChange={(o) => { if (!o) { setReassignDialog(null); setReassignTarget(""); } }}>
