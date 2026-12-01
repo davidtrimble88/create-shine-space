@@ -1,5 +1,7 @@
 import { assertAutoEmailSent } from "@/lib/autoEmail";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { hasBeenRescheduled } from "@/lib/rescheduled";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { Textarea } from "@/components/ui/textarea";
@@ -119,6 +121,19 @@ const AdminBookings = () => {
   const [filterCourse, setFilterCourse] = useState("");
   const [filterLocation, setFilterLocation] = useState("");
   const [filterDate, setFilterDate] = useState("");
+  // "All Students" / "Rescheduled Students" — kept in the page address so it survives a refresh.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rescheduledOnly = searchParams.get("students") === "rescheduled";
+  const setStudentsFilter = (value: string) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (value === "rescheduled") next.set("students", "rescheduled");
+      else next.delete("students");
+      return next;
+    }, { replace: true });
+  };
+  // Students with a class-to-class move in the move history (owners/admins can read it).
+  const [movedBookingIds, setMovedBookingIds] = useState<Set<string>>(new Set());
   const [form, setForm] = useState({
     schedule_id: "",
     rider_track: "irc",
@@ -185,6 +200,12 @@ const AdminBookings = () => {
       supabase.from("referral_sources").select("name").eq("is_active", true).order("sort_order").order("name"),
     ]);
     if (bookRes.data) setBookings(bookRes.data);
+    const { data: moves } = await supabase
+      .from("booking_class_moves")
+      .select("booking_id")
+      .not("from_schedule_id", "is", null)
+      .not("to_schedule_id", "is", null);
+    if (moves) setMovedBookingIds(new Set(moves.map(m => m.booking_id)));
     if (schedRes.data) setSchedules(schedRes.data);
     if (refRes.data && refRes.data.length > 0) setReferralOptions(refRes.data.map(r => r.name));
   };
@@ -735,7 +756,7 @@ const AdminBookings = () => {
 
   const activeCourse = filterCourse && filterCourse !== "all" ? filterCourse : "";
   const activeLocation = filterLocation && filterLocation !== "all" ? filterLocation : "";
-  const hasFilters = !!activeCourse || !!activeLocation || !!filterDate;
+  const hasFilters = !!activeCourse || !!activeLocation || !!filterDate || rescheduledOnly;
 
   type SortKey = "student" | "course" | "location" | "date" | "dob" | "registered" | "payment" | "status" | "referral";
   const [sortKey, setSortKey] = useState<SortKey>("registered");
@@ -768,6 +789,7 @@ const AdminBookings = () => {
     if (activeCourse && b.course !== activeCourse) return false;
     if (activeLocation && b.location !== activeLocation) return false;
     if (filterDate && b.schedule_date !== filterDate) return false;
+    if (rescheduledOnly && !hasBeenRescheduled(b, movedBookingIds)) return false;
     return true;
   });
 
@@ -799,6 +821,7 @@ const AdminBookings = () => {
   };
 
   const clearFilters = () => {
+    setStudentsFilter("all");
     setFilterCourse("");
     setFilterLocation("");
     setFilterDate("");
@@ -1334,6 +1357,13 @@ const AdminBookings = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
         </div>
+        <Select value={rescheduledOnly ? "rescheduled" : "all"} onValueChange={setStudentsFilter}>
+          <SelectTrigger className="w-[210px]" aria-label="Students shown"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Students</SelectItem>
+            <SelectItem value="rescheduled">Rescheduled Students</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={filterCourse} onValueChange={setFilterCourse}>
           <SelectTrigger className="w-[200px]"><SelectValue placeholder="All Courses" /></SelectTrigger>
           <SelectContent>
