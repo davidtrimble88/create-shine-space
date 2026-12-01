@@ -563,13 +563,15 @@ const RegisterPage = () => {
     }
   };
 
-  const completeRegistration = (booking: any) => {
+  // sendEmail=false for paid card registrations: the payment step sends the
+  // confirmation from the server so a closed tab can't lose it.
+  const completeRegistration = (booking: any, sendEmail = true) => {
     const guardianEmail = (waiverPrefill?.guardianEmail || "").trim();
     const additionalRecipients =
       waiverPrefill?.isMinor && guardianEmail && guardianEmail.toLowerCase() !== booking.email.toLowerCase()
         ? [guardianEmail]
         : [];
-    fireRegistrationEmail({
+    if (sendEmail) fireRegistrationEmail({
       email: booking.email,
       firstName: booking.first_name,
       lastName: booking.last_name,
@@ -1129,7 +1131,7 @@ const RegisterPage = () => {
     paymentCompletedRef.current = true;
     updateAttempt(attemptIdRef.current, { status: "completed", stage: "complete", error_message: null });
     if (pendingBooking) {
-      completeRegistration(pendingBooking as any);
+      completeRegistration(pendingBooking as any, false);
     }
   };
 

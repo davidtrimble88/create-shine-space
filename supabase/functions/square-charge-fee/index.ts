@@ -9,6 +9,7 @@ import {
   feeLinkBlockedReason,
   feeLinkWillTakeSeat,
 } from "../_shared/fee-link-booking.ts";
+import { sendRegistrationConfirmationForBooking } from "../_shared/registration-confirmation.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -200,6 +201,9 @@ Deno.serve(async (req) => {
         // Money is captured — never swallow this. The Paid-but-not-on-roster
         // alert on the staff dashboard picks this booking up.
         console.error("Fee paid but registration NOT confirmed", { bookingId: booking.id, paymentId, updErr });
+      } else if (bookingUpdate.booking_status === "confirmed") {
+        // A cash hold just became a real registration: send the confirmation.
+        await sendRegistrationConfirmationForBooking(supabase, booking.id);
       }
     }
 

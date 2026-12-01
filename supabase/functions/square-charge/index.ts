@@ -2,6 +2,7 @@
 // Picks the correct Square account based on the booking's region.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { z } from "https://esm.sh/zod@3.23.8";
+import { sendRegistrationConfirmationForBooking } from "../_shared/registration-confirmation.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -426,7 +427,11 @@ Deno.serve(async (req) => {
     }
 
 
-    return new Response(JSON.stringify({ success: true, paymentId, bookingId }), {
+    // Confirmation email goes out from here so it can't be lost if the
+    // student closes the page right after paying.
+    const confirmationSent = await sendRegistrationConfirmationForBooking(supabaseAdmin, bookingId);
+
+    return new Response(JSON.stringify({ success: true, paymentId, bookingId, confirmationSent }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {

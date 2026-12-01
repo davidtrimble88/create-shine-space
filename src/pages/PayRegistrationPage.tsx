@@ -6,7 +6,7 @@ import Seo from "@/components/Seo";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { SquarePaymentDialog, type SquareRegion } from "@/components/SquarePaymentDialog";
-import { sendRegistrationConfirmation, formatScheduleDate } from "@/lib/registrationEmail";
+import { formatScheduleDate } from "@/lib/registrationEmail";
 import { CheckCircle, Loader2, CreditCard, Phone, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
@@ -124,29 +124,10 @@ const PayRegistrationPage = () => {
     toast.success("Your class has been updated. Complete payment to lock in your seat.");
   };
 
+  // The payment step sends the confirmation email from the server.
   const handleSuccess = async () => {
     setPaid(true);
     setPayOpen(false);
-    try {
-      const guardianEmail = (booking?.guardianEmail || "").trim();
-      await sendRegistrationConfirmation({
-        email: booking.email,
-        firstName: booking.firstName,
-        lastName: booking.lastName,
-        courseKey: booking.riderTrack === "1dpc" ? "1dpc" : booking.course,
-        courseLabel: courseLabels[booking.course] || booking.course,
-        locationLabel: booking.locationLabel,
-        location: booking.location,
-        groupName: schedule?.group_name ?? null,
-        scheduleDate: booking.scheduleDate,
-        scheduleDetail: schedule?.schedule ?? null,
-        fee: booking.fee || schedule?.price || "",
-        additionalRecipients:
-          guardianEmail && guardianEmail.toLowerCase() !== String(booking.email).toLowerCase() ? [guardianEmail] : [],
-      });
-    } catch (e) {
-      console.warn("Confirmation email failed", e);
-    }
   };
 
   return (

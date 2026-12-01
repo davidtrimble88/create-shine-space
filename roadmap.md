@@ -31,4 +31,5 @@
 
 # Confirmation emails not arriving (Dec 1 report)
 
-- [ ] Find why students aren't receiving registration confirmation emails and fix it.
+- [x] Find why students aren't receiving registration confirmation emails and fix it (now sent by the server after payment).
+- [ ] Resend confirmations to Noah Allen and Felix Bader (Dec 4 Somis) — waiting on owner OK.
