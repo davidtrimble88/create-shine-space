@@ -43,6 +43,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { trackPresence } from "@/lib/employeePresence";
 import Seo from "@/components/Seo";
 import MissingSeatLimitAlert from "@/components/admin/MissingSeatLimitAlert";
+import FeedbackNotice from "@/components/admin/FeedbackNotice";
+import { shouldShowFeedbackNotice } from "@/lib/feedbackNotice";
 
 
 const tabs = [
@@ -105,6 +107,14 @@ const EmployeeDashboard = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = (searchParams.get("tab") as TabId) || "overview";
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
+  const [feedbackDismissedFor, setFeedbackDismissedFor] = useState<string | null>(null);
+  const [feedbackPendingFor, setFeedbackPendingFor] = useState<string | null>(null);
+  useEffect(() => {
+    setFeedbackPendingFor(user && shouldShowFeedbackNotice(user.user_metadata) ? user.id : null);
+    // Read once per account; saving metadata must not expose other pop-ups before navigation completes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+  const feedbackOpen = !!user && feedbackPendingFor === user.id && feedbackDismissedFor !== user.id;
 
   // Sync tab from URL when it changes (deep links / notification nav)
   useEffect(() => {
@@ -300,7 +310,9 @@ const EmployeeDashboard = () => {
       const seen = localStorage.getItem(`dashboardTourSeen:${user.id}`);
       if (!seen) setTourOpen(true);
     } catch {}
-  }, [user]);
+    // Account metadata changes should not restart the first-login tour.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   // Larry's personal greeting: once per day, remind him to rotate his phone and have a great day
   const [larryPopupOpen, setLarryPopupOpen] = useState(false);
@@ -737,13 +749,22 @@ const EmployeeDashboard = () => {
           <DashboardTour
             role={effectiveRole as any}
             userId={user.id}
-            open={tourOpen}
+            open={tourOpen && !feedbackOpen}
             onOpenChange={setTourOpen}
             onNavigateTab={(t) => handleTabSelect(t as TabId)}
           />
 
+          <FeedbackNotice
+            open={feedbackOpen}
+            onComplete={(destination) => {
+              setFeedbackDismissedFor(user.id);
+              setTourOpen(false);
+              handleTabSelect(destination);
+            }}
+          />
+
           {/* Larry's personalized greeting popup */}
-          <Dialog open={larryPopupOpen} onOpenChange={setLarryPopupOpen}>
+          <Dialog open={larryPopupOpen && !feedbackOpen} onOpenChange={setLarryPopupOpen}>
             <DialogContent className="sm:max-w-md" onInteractOutside={dismissLarryPopup}>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">

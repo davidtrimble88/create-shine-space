@@ -1,3 +1,9 @@
+# One-time feedback request
+
+- [x] Add the approved message and both destination buttons for every dashboard user.
+- [x] Save acknowledgement per account across devices.
+- [x] Verify the notice, both destinations, and once-only behavior.
+
 # Email ticket
 
 - [x] Locate the confirmation email request.
