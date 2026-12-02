@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Banknote, CheckCircle2, Ban, Loader2, AlertTriangle, FileCheck2, FileX2, CreditCard } from "lucide-react";
+import { ArrowLeft, Banknote, CheckCircle2, Ban, Loader2, AlertTriangle, FileCheck2, FileX2, CreditCard, StickyNote } from "lucide-react";
+import BookingNotes from "./BookingNotes";
 import type { Tables } from "@/integrations/supabase/types";
 import { formatPSTDate } from "@/lib/formatDate";
 import { sendRegistrationConfirmation, formatScheduleDate, expandScheduleDetailWithDates } from "@/lib/registrationEmail";
@@ -49,6 +50,24 @@ const PendingCashPayments = ({ onBack }: Props) => {
   const [formsByEmail, setFormsByEmail] = useState<Record<string, Set<string>>>({});
   const [loading, setLoading] = useState(true);
 
+  // Notes log (call attempts, follow-ups) per student
+  const [notesTarget, setNotesTarget] = useState<Booking | null>(null);
+  const [noteInfo, setNoteInfo] = useState<Record<string, { count: number; last: string }>>({});
+  const loadNoteInfo = useCallback(async (ids: string[]) => {
+    if (!ids.length) { setNoteInfo({}); return; }
+    const { data } = await supabase
+      .from("booking_notes")
+      .select("booking_id, created_at")
+      .in("booking_id", ids)
+      .order("created_at", { ascending: false });
+    const map: Record<string, { count: number; last: string }> = {};
+    for (const n of data ?? []) {
+      if (map[n.booking_id]) map[n.booking_id].count += 1;
+      else map[n.booking_id] = { count: 1, last: n.created_at };
+    }
+    setNoteInfo(map);
+  }, []);
+
   // Mark-paid dialog
   const [payTarget, setPayTarget] = useState<Booking | null>(null);
   const [payMethod, setPayMethod] = useState("cash");
@@ -75,6 +94,7 @@ const PendingCashPayments = ({ onBack }: Props) => {
     const pending = bookRes.data ?? [];
     setRows(pending);
     setSchedules(schedRes.data ?? []);
+    loadNoteInfo(pending.map(b => b.id));
 
     const emails = Array.from(new Set(pending.map(b => (b.email || "").toLowerCase()).filter(Boolean)));
     if (emails.length) {
@@ -93,7 +113,7 @@ const PendingCashPayments = ({ onBack }: Props) => {
       setFormsByEmail({});
     }
     setLoading(false);
-  }, []);
+  }, [loadNoteInfo]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -324,6 +344,9 @@ const PendingCashPayments = ({ onBack }: Props) => {
                       <div className="font-medium text-foreground">{b.first_name} {b.last_name}</div>
                       <div className="text-xs text-muted-foreground">{b.email}</div>
                       <div className="text-xs text-muted-foreground">{b.phone}</div>
+                      {noteInfo[b.id] && (
+                        <div className="text-xs text-accent mt-1">Last note {formatPSTDate(noteInfo[b.id].last)}</div>
+                      )}
                     </td>
                     <td className="p-3 text-muted-foreground">{courseLabels[b.course] || b.course}</td>
                     <td className="p-3 text-muted-foreground">
@@ -358,7 +381,7 @@ const PendingCashPayments = ({ onBack }: Props) => {
                     </td>
                     <td className="p-3 text-xs text-muted-foreground">{b.created_at ? formatPSTDate(b.created_at) : "—"}</td>
                     <td className="p-3">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button size="sm" onClick={() => openPay(b)}>
                           <CheckCircle2 className="w-4 h-4 mr-1" /> Mark Paid
                         </Button>
@@ -374,7 +397,11 @@ const PendingCashPayments = ({ onBack }: Props) => {
                             : <CreditCard className="w-4 h-4 mr-1" />}
                           Send Pay Link
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => { setReleaseTarget(b); setReleaseReason(""); }}>
+                        <Button size="sm" variant="outline" onClick={() => setNotesTarget(b)}>
+                          <StickyNote className="w-4 h-4 mr-1" />
+                          Notes{noteInfo[b.id] ? ` (${noteInfo[b.id].count})` : ""}
+                        </Button>
+                        <Button size="sm" variant="ghost" title="Release cash hold" onClick={() => { setReleaseTarget(b); setReleaseReason(""); }}>
                           <Ban className="w-4 h-4" />
                         </Button>
                       </div>
@@ -471,6 +498,23 @@ const PendingCashPayments = ({ onBack }: Props) => {
               Mark Paid &amp; Confirm Seat
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Notes log */}
+      <Dialog open={!!notesTarget} onOpenChange={o => !o && setNotesTarget(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Notes — {notesTarget?.first_name} {notesTarget?.last_name}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {notesTarget?.phone} · {notesTarget?.email}
+          </p>
+          {notesTarget && (
+            <BookingNotes bookingId={notesTarget.id} onAdded={() => loadNoteInfo(rows.map(r => r.id))} />
+          )}
         </DialogContent>
       </Dialog>
 

@@ -259,6 +259,42 @@ export type Database = {
           },
         ]
       }
+      booking_notes: {
+        Row: {
+          author_id: string
+          author_name: string | null
+          body: string
+          booking_id: string
+          created_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string
+          author_name?: string | null
+          body: string
+          booking_id: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          author_id?: string
+          author_name?: string | null
+          body?: string
+          booking_id?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_notes_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           address: string | null

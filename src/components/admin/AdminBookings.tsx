@@ -16,6 +16,7 @@ import { UserPlus, Search, Eye, X, DollarSign, ArrowUp, ArrowDown, ArrowUpDown, 
 import type { Tables } from "@/integrations/supabase/types";
 import AdminCancellations from "./AdminCancellations";
 import PendingCashPayments from "./PendingCashPayments";
+import BookingNotes from "./BookingNotes";
 import DepositPayments from "./DepositPayments";
 import { PaymentDialog, type PaymentProvider } from "@/components/PaymentDialog";
 import type { SquareRegion } from "@/components/SquarePaymentDialog";
@@ -1749,6 +1750,12 @@ const AdminBookings = () => {
                     <p className="font-medium text-foreground">{formatPSTDate(selectedBooking.created_at)}</p>
                   </div>
                 </div>
+              </div>
+
+              {/* Staff notes log */}
+              <div className="border-t border-border pt-3">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Staff Notes</h3>
+                <BookingNotes bookingId={selectedBooking.id} />
               </div>
 
               {/* Roster Comment */}

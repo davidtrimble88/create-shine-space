@@ -39,3 +39,8 @@
 
 - [x] Find why students aren't receiving registration confirmation emails and fix it (now sent by the server after payment).
 - [ ] Resend confirmations to Noah Allen and Felix Bader (Dec 4 Somis) — waiting on owner OK.
+
+# Notes on pending cash payments
+
+- [x] Running notes log (many notes per student, with date and staff name) on Pending Payment (Cash).
+- [x] Same notes shown in the student's Registration Details in Bookings after they pay.
