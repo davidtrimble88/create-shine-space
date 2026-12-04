@@ -25,6 +25,15 @@ describe("server-sent registration confirmation", () => {
     expect(r.groupName).toBe("Group A");
   });
 
+  it("uses the class's own location when the registration saved a different one", () => {
+    const r = buildConfirmationRequest(booking, {
+      group_name: "HD", schedule: "Wed 5:45pm–9:30pm", price: "$425",
+      location: "high-desert-hesperia", location_label: "High Desert — Hesperia",
+    });
+    expect(r.location).toBe("high-desert-hesperia");
+    expect(r.variables.locationLabel).toBe("High Desert — Hesperia");
+  });
+
   it("copies a minor's guardian and uses the 1-Day Premier template", () => {
     const r = buildConfirmationRequest({ ...booking, guardian_email: "Parent@Example.com", rider_track: "1dpc" }, schedule);
     expect(r.additionalRecipients).toEqual(["Parent@Example.com"]);

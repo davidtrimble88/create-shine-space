@@ -163,7 +163,10 @@ const FALLBACK_REFERRALS = [
 const RegisterPage = () => {
   const [searchParams] = useSearchParams();
   const course = searchParams.get("course") || "basic";
-  const location = searchParams.get("location") || "ventura-county";
+  const urlLocation = searchParams.get("location") || "ventura-county";
+  // The chosen class decides the location; the address bar can be missing it.
+  const [classLocation, setClassLocation] = useState<string | null>(null);
+  const location = classLocation || urlLocation;
   // Intermediate registrations are split into two tracks: IRC (has M1) and
   // 1DPC (no M1 — registered under the 1-Day Premier Course with Licensing).
   const track = searchParams.get("track");
@@ -178,6 +181,14 @@ const RegisterPage = () => {
   })();
   const schedule = searchParams.get("schedule") || storedScheduleId;
   const isCalibrate = searchParams.get("calibrate") === "1";
+  useEffect(() => {
+    if (!schedule) return;
+    let cancelled = false;
+    supabase.from("schedules").select("location").eq("id", schedule).maybeSingle().then(({ data }) => {
+      if (!cancelled && data?.location) setClassLocation(data.location);
+    });
+    return () => { cancelled = true; };
+  }, [schedule]);
   const [referralOptions, setReferralOptions] = useState<string[]>(FALLBACK_REFERRALS);
   const [scheduleLabel, setScheduleLabel] = useState<string>("");
 
@@ -729,10 +740,11 @@ const RegisterPage = () => {
       let scheduleDetail: string | null = null;
       let schedulePrice: string | null = null;
       let scheduleGroup: string | null = null;
+      let classLoc: string | null = null;
       if (schedule) {
         const { data: schedData } = await supabase
           .from("schedules")
-          .select("id, date, price, group_name, schedule")
+          .select("id, date, price, group_name, schedule, location")
           .eq("id", schedule)
           .is("cancelled_at", null)
           .maybeSingle();
@@ -742,8 +754,10 @@ const RegisterPage = () => {
           scheduleDetail = (schedData as any).schedule ?? null;
           schedulePrice = schedData.price;
           scheduleGroup = (schedData as any).group_name ?? null;
+          classLoc = (schedData as any).location ?? null;
         }
       }
+      const bookingLocation = classLoc || location;
 
 
       // Parse the schedule's price (e.g. "$1", "$425") into cents.
@@ -772,14 +786,14 @@ const RegisterPage = () => {
       const feeLabel = discountCents > 0
         ? formatCents(feeCents)
         : formatCents(baseFeeCents);
-      const region: SquareRegion = location.startsWith("high-desert") ? "high_desert" : "ventura";
+      const region: SquareRegion = bookingLocation.startsWith("high-desert") ? "high_desert" : "ventura";
 
       const bookingPayload = {
         id: crypto.randomUUID(),
         schedule_id: scheduleId,
         course,
-        location,
-        location_label: locationLabels[location] || location,
+        location: bookingLocation,
+        location_label: locationLabels[bookingLocation] || bookingLocation,
         schedule_date: scheduleDate,
         first_name: data.firstName,
         middle_name: data.middleName || null,
@@ -830,7 +844,7 @@ const RegisterPage = () => {
       attemptIdRef.current = await startAttempt({
         stage: "payment",
         course,
-        location_label: locationLabels[location] || location,
+        location_label: locationLabels[bookingLocation] || bookingLocation,
         schedule_id: scheduleId,
         schedule_date: scheduleDate,
         first_name: data.firstName,
@@ -881,8 +895,8 @@ const RegisterPage = () => {
         guardianEmail: isUnder18 ? data.guardianEmail : undefined,
         guardianPhone: isUnder18 ? data.guardianPhone : undefined,
         course,
-        location,
-        locationLabel: locationLabels[location] || location,
+        location: bookingLocation,
+        locationLabel: locationLabels[bookingLocation] || bookingLocation,
         scheduleId: scheduleId,
         scheduleDate: scheduleDate,
       });
@@ -907,8 +921,8 @@ const RegisterPage = () => {
         idExpiration: data.licenseExpiration || "",
         referralSource: data.referralSource,
         course,
-        location,
-        locationLabel: locationLabels[location] || location,
+        location: bookingLocation,
+        locationLabel: locationLabels[bookingLocation] || bookingLocation,
         scheduleId: scheduleId,
         scheduleDate: scheduleDate,
         isMinor: isUnder18,
@@ -935,8 +949,8 @@ const RegisterPage = () => {
         guardianPhone: isUnder18 ? data.guardianPhone : undefined,
         guardianEmail: isUnder18 ? data.guardianEmail : undefined,
         course,
-        location,
-        locationLabel: locationLabels[location] || location,
+        location: bookingLocation,
+        locationLabel: locationLabels[bookingLocation] || bookingLocation,
         scheduleId: scheduleId,
         scheduleDate: scheduleDate,
       });

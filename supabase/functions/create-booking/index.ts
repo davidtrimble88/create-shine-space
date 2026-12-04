@@ -104,6 +104,19 @@ Deno.serve(async (req) => {
       });
     }
 
+    // The class decides the saved location, never the browser.
+    if (booking.schedule_id) {
+      const { data: sched } = await supabase
+        .from("schedules")
+        .select("location, location_label")
+        .eq("id", booking.schedule_id)
+        .maybeSingle();
+      if (sched?.location) {
+        booking.location = sched.location;
+        booking.location_label = sched.location_label || booking.location_label;
+      }
+    }
+
     const isCashPending = paymentStatus === "cash_pending";
 
     const payload = {

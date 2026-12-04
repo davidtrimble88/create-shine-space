@@ -259,7 +259,8 @@ const AdminBookings = () => {
     const additionalRecipients =
       guardianEmail && guardianEmail.toLowerCase() !== email.toLowerCase() ? [guardianEmail] : [];
     const course = String(payload.course || "");
-    const location = String(payload.location || "");
+    // The class decides the location, so a wrong saved location can't skip the email.
+    const location = String(sched?.location || payload.location || "");
     return sendRegistrationConfirmation({
       email,
       firstName: String(payload.first_name || ""),
@@ -267,7 +268,7 @@ const AdminBookings = () => {
       // 1DPC shares the intermediate class but has its own confirmation email.
       courseKey: String(payload.rider_track || "") === "1dpc" ? "1dpc" : course,
       courseLabel: courseLabels[course] || course,
-      locationLabel: String(payload.location_label || locationLabels[location] || location),
+      locationLabel: String(sched?.location_label || payload.location_label || locationLabels[location] || location),
       location,
       groupName: sched?.group_name ?? null,
       scheduleDate: (payload.schedule_date as string) || sched?.date || null,

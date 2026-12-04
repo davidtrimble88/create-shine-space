@@ -60,7 +60,10 @@ export type ConfirmationBooking = {
   fee: string | null;
   guardian_email?: string | null;
 };
-export type ConfirmationSchedule = { group_name: string | null; schedule: string | null; price: string | null } | null;
+export type ConfirmationSchedule = {
+  group_name: string | null; schedule: string | null; price: string | null;
+  location?: string | null; location_label?: string | null;
+} | null;
 
 /** Builds the exact send-auto-email request the registration screens used to send. */
 export function buildConfirmationRequest(b: ConfirmationBooking, s: ConfirmationSchedule) {
@@ -70,7 +73,9 @@ export function buildConfirmationRequest(b: ConfirmationBooking, s: Confirmation
   return {
     trigger_event: "registration_confirmation",
     recipientEmail: b.email,
-    location: b.location,
+    // The class decides the location: a registration once saved "Ventura" on a
+    // High Desert class, matched no email template and the email was skipped.
+    location: s?.location || b.location,
     groupName: s?.group_name ?? null,
     course: b.rider_track === "1dpc" ? "1dpc" : b.course,
     additionalRecipients:
@@ -79,7 +84,7 @@ export function buildConfirmationRequest(b: ConfirmationBooking, s: Confirmation
       firstName: b.first_name,
       lastName: b.last_name,
       course: COURSE_LABELS[b.course] || b.course,
-      locationLabel: b.location_label,
+      locationLabel: s?.location_label || b.location_label,
       groupName: s?.group_name ?? "",
       scheduleDate: formatScheduleDate(b.schedule_date),
       scheduleDetail: expanded,
@@ -105,7 +110,7 @@ export async function sendRegistrationConfirmationForBooking(admin: any, booking
     if (!b || b.archived || b.booking_status !== "confirmed" || !b.email) return false;
     let s: ConfirmationSchedule = null;
     if (b.schedule_id) {
-      const { data } = await admin.from("schedules").select("group_name, schedule, price").eq("id", b.schedule_id).maybeSingle();
+      const { data } = await admin.from("schedules").select("group_name, schedule, price, location, location_label").eq("id", b.schedule_id).maybeSingle();
       s = data ?? null;
     }
     const res = await fetch(`${env("SUPABASE_URL")}/functions/v1/send-auto-email`, {

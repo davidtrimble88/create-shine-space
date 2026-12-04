@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-    const { sourceId, region, amountCents: clientAmountCents, booking, discount, attemptTracking } = parsed.data;
+    const { sourceId, region: clientRegion, amountCents: clientAmountCents, booking, discount, attemptTracking } = parsed.data;
 
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -103,15 +103,6 @@ Deno.serve(async (req) => {
       }
     };
 
-    const { token, locationId } = regionCreds(region);
-    if (!token || !locationId) {
-      await recordFailure("payment_provider", `Square not configured for ${region}`);
-      return new Response(
-        JSON.stringify({ error: `Square not configured for ${region}` }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
     // Server-side price validation — never trust client-supplied amountCents.
     // Look up the booking's schedule and derive the expected charge from its
     // stored price. If a request tries to submit a lower amount, reject it.
@@ -126,7 +117,7 @@ Deno.serve(async (req) => {
 
     const { data: sched, error: schedErr } = await supabaseAdmin
       .from("schedules")
-      .select("id, price")
+      .select("id, price, location, location_label")
       .eq("id", scheduleId)
       .is("cancelled_at", null)
       .maybeSingle();
@@ -138,6 +129,28 @@ Deno.serve(async (req) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
+    // The class, not the browser, decides the location and which Square
+    // account is charged: a page opened without its location once saved a High
+    // Desert class as Ventura and charged the Ventura account.
+    const schedLocation = String((sched as any).location || "");
+    if (schedLocation) {
+      booking.location = schedLocation;
+      booking.location_label = (sched as any).location_label || booking.location_label;
+    }
+    const region: "ventura" | "high_desert" = schedLocation
+      ? (schedLocation.startsWith("high-desert") ? "high_desert" : "ventura")
+      : clientRegion;
+
+    const { token, locationId } = regionCreds(region);
+    if (!token || !locationId) {
+      await recordFailure("payment_provider", `Square not configured for ${region}`);
+      return new Response(
+        JSON.stringify({ error: `Square not configured for ${region}` }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
 
     const parsePriceCents = (p: string | null | undefined): number | null => {
       if (!p) return null;
