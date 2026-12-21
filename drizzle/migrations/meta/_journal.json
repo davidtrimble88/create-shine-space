@@ -50,6 +50,13 @@
       "when": 1796241208840,
       "tag": "0006_add_booking_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797883643724,
+      "tag": "0007_seat_holds_use_true_seat_count",
+      "breakpoints": true
     }
   ]
 }

@@ -74,6 +74,9 @@ export const SquarePaymentDialog = ({
     typeof bookingPayload?.zip === "string" ? (bookingPayload.zip as string) : "",
   );
   const [reinitKey, setReinitKey] = useState(0);
+  // Set once a card was charged but the registration could not be saved, so
+  // the customer cannot pay a second time for the same sign-up.
+  const [chargedNotSaved, setChargedNotSaved] = useState<string | null>(null);
 
   useEffect(() => { if (!open) setAuthorized(false); }, [open]);
 
@@ -206,11 +209,16 @@ export const SquarePaymentDialog = ({
           : responseStage === "payment_processor"
             ? "processor"
             : "request";
+        if (failureStage === "booking" || /payment succeeded/i.test(detail)) {
+          failureStage = "booking";
+          setChargedNotSaved(detail);
+        }
         throw new Error(detail || error.message || "Payment failed");
       }
 
       if ((data as any)?.error) {
         failureStage = String((data as any).stage ?? "").includes("booking") ? "booking" : "processor";
+        if (failureStage === "booking") setChargedNotSaved(String((data as any).error));
         throw new Error((data as any).error);
       }
 
@@ -317,13 +325,24 @@ export const SquarePaymentDialog = ({
 
 
 
+        {chargedNotSaved && (
+          <div role="alert" className="rounded-lg border border-destructive bg-destructive/10 p-3 text-sm text-destructive space-y-1">
+            <p className="font-semibold">Your card was charged — please do not pay again.</p>
+            <p>
+              We could not finish saving your registration. Call or text us at (805) 827-0075 (Ventura) or
+              (760) 987-6652 (High Desert) and we will complete it for you.
+            </p>
+            <p className="text-xs break-words">{chargedNotSaved}</p>
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-2 pt-2">
           <img src={companyLogo} alt="Learn To Ride VC" className="h-24 w-auto opacity-90" />
           <div className="flex gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
             Cancel
           </Button>
-          <Button onClick={handlePay} disabled={submitting || initializing || !!initError || (phoneAuthorization && !authorized)}>
+          <Button onClick={handlePay} disabled={submitting || initializing || !!initError || !!chargedNotSaved || (phoneAuthorization && !authorized)}>
             {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Processing…</> : `Pay ${amountLabel}`}
           </Button>
           </div>

@@ -3,6 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { z } from "https://esm.sh/zod@3.23.8";
 import { sendRegistrationConfirmationForBooking } from "../_shared/registration-confirmation.ts";
+import { CLASS_FULL_MESSAGE, classIsFull, paymentNeedsFreeSeat } from "../_shared/seat-capacity.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -117,7 +118,7 @@ Deno.serve(async (req) => {
 
     const { data: sched, error: schedErr } = await supabaseAdmin
       .from("schedules")
-      .select("id, price, location, location_label")
+      .select("id, price, location, location_label, total_seats")
       .eq("id", scheduleId)
       .is("cancelled_at", null)
       .maybeSingle();
@@ -262,6 +263,46 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Never charge for a seat that does not exist: confirm the class still has
+    // room BEFORE the card is charged. A full class once took two payments that
+    // the database then refused to save as a registration.
+    const precheckId = typeof booking.id === "string" ? booking.id : null;
+    let precheckRow: any = null;
+    if (precheckId) {
+      const { data } = await supabaseAdmin
+        .from("bookings")
+        .select("id, schedule_id, archived, dropped, is_retest, pending_payment, overbook_override")
+        .eq("id", precheckId)
+        .maybeSingle();
+      precheckRow = data;
+    }
+    const totalSeats = (sched as any).total_seats as number | null;
+    if (totalSeats != null && paymentNeedsFreeSeat(scheduleId, precheckRow, booking.is_retest === true || booking.overbook_override === true)) {
+      const { count: seatsTaken, error: seatErr } = await supabaseAdmin
+        .from("bookings")
+        .select("id", { count: "exact", head: true })
+        .eq("schedule_id", scheduleId)
+        .eq("archived", false)
+        .eq("dropped", false)
+        .eq("is_retest", false)
+        .eq("pending_payment", false)
+        .neq("id", precheckId ?? "00000000-0000-0000-0000-000000000000");
+      if (seatErr || seatsTaken == null) {
+        await recordFailure("payment_request", "Could not confirm an open seat, so the card was not charged.");
+        return new Response(
+          JSON.stringify({ error: "We could not confirm an open seat, so your card was NOT charged. Please try again.", stage: "payment_request" }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (classIsFull(totalSeats, seatsTaken)) {
+        await recordFailure("class_full", `Class was full (${seatsTaken} of ${totalSeats}) — card not charged.`);
+        return new Response(
+          JSON.stringify({ error: CLASS_FULL_MESSAGE, stage: "class_full" }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     // Charge the card via Square Payments API (production)
     const idempotencyKey = crypto.randomUUID();
     const sqRes = await fetch("https://connect.squareup.com/v2/payments", {
@@ -323,6 +364,7 @@ Deno.serve(async (req) => {
         JSON.stringify({
           error: "Payment succeeded but booking verification failed. Please contact us with this reference: " + paymentId,
           paymentId,
+          stage: "payment_booking",
         }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
@@ -375,11 +417,12 @@ Deno.serve(async (req) => {
 
       if (insertErr) {
         console.error("Booking insert failed after successful charge:", insertErr);
-        await recordFailure("payment_booking", `Payment succeeded but booking could not be saved. Reference: ${paymentId}`);
+        await recordFailure("payment_booking", `Payment succeeded but booking could not be saved. Reference: ${paymentId}. ${insertErr.message ?? ""}`.trim());
         return new Response(
           JSON.stringify({
             error: "Payment succeeded but booking could not be saved. Please contact us with this reference: " + paymentId,
             paymentId,
+            stage: "payment_booking",
           }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );

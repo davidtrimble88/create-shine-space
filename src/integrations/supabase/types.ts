@@ -2468,6 +2468,10 @@ export type Database = {
         Args: { p_fields: Json; p_id: string; p_visitor_id: string }
         Returns: string
       }
+      recount_schedule_spots: {
+        Args: { _schedule_id: string }
+        Returns: undefined
+      }
       release_seat_hold: {
         Args: { _converted?: boolean; _id: string; _visitor_id: string }
         Returns: undefined

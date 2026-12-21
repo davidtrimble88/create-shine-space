@@ -13,6 +13,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FormsDropOff from "./FormsDropOff";
 import { toast } from "@/hooks/use-toast";
+import { fetchAllRows } from "@/lib/fetchAllRows";
+import { chargedWithoutRegistration, showOnRegistrationIssues } from "@/lib/registrationIssues";
 import { AlertTriangle, CheckCircle2, CreditCard, Loader2, RefreshCw, Trash2, XCircle } from "lucide-react";
 
 
@@ -58,29 +60,27 @@ const RegistrationIssues = () => {
 
   const load = async () => {
     setLoading(true);
-    const [{ data, error }, { data: bookings }] = await Promise.all([
+    const [{ data, error }, bookings] = await Promise.all([
       supabase
         .from("registration_attempts")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(2000),
-      supabase
-        .from("bookings")
-        .select("email")
-        .eq("archived", false)
-        .eq("dropped", false)
-        .limit(5000),
+      fetchAllRows<{ id: string; email: string | null; archived: boolean; dropped: boolean }>((from, to) =>
+        supabase.from("bookings").select("id, email, archived, dropped").order("id").range(from, to),
+      ).catch(() => [] as { id: string; email: string | null; archived: boolean; dropped: boolean }[]),
     ]);
     if (error) {
       toast({ title: "Could not load registration issues", description: error.message, variant: "destructive" });
     }
-    // Anyone who ended up with a real booking isn't a lost registration — hide them.
+    const bookingIds = new Set(bookings.map((b) => b.id));
     const bookedEmails = new Set(
-      (bookings || []).map((b) => String(b.email || "").trim().toLowerCase()).filter(Boolean)
+      bookings
+        .filter((b) => !b.archived && !b.dropped)
+        .map((b) => String(b.email || "").trim().toLowerCase())
+        .filter(Boolean)
     );
-    const attempts = ((data as Attempt[]) || []).filter(
-      (r) => !r.booking_id && !bookedEmails.has(String(r.email || "").trim().toLowerCase())
-    );
+    const attempts = ((data as Attempt[]) || []).filter((r) => showOnRegistrationIssues(r, bookingIds, bookedEmails));
     setRows(attempts);
     setLoading(false);
   };
@@ -104,7 +104,7 @@ const RegistrationIssues = () => {
     const open = rows.filter((r) => r.status !== "completed" && !r.resolved);
     return {
       open: open.length,
-      paymentFailed: open.filter((r) => r.status === "payment_failed" || r.status === "payment_setup_failed").length,
+      paymentFailed: open.filter((r) => r.status === "payment_failed" || r.status === "payment_setup_failed" || chargedWithoutRegistration(r)).length,
       abandoned: open.filter((r) => r.status === "abandoned" || r.status === "in_progress").length,
       completed: rows.filter((r) => r.status === "completed").length,
     };
@@ -204,7 +204,10 @@ const RegistrationIssues = () => {
             ) : filtered.length === 0 ? (
               <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">No registration issues 🎉</TableCell></TableRow>
             ) : filtered.map((r) => {
-              const meta = statusMeta[r.status] || { label: r.status, className: "" };
+              const charged = chargedWithoutRegistration(r);
+              const meta = charged
+                ? { label: "CHARGED — NO REGISTRATION", className: "bg-destructive text-destructive-foreground border-destructive" }
+                : statusMeta[r.status] || { label: r.status, className: "" };
               return (
                 <TableRow key={r.id} className={r.resolved ? "opacity-60" : ""}>
                   <TableCell className="whitespace-nowrap text-xs">{fmtDate(r.created_at)}</TableCell>
