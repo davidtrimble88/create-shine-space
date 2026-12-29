@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "run_id": "01a2c2e2-0f84-7de5-af9a-ebe058e76d3f",
+  "refreshed_at": "2026-12-29T17:41:27.476472083Z",
+  "nudged_at": "2026-12-29T16:59:15.973Z",
+  "title": "Next steps toward more students passing their course",
+  "period": "Dec 22 to Dec 29, 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 642
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "switch-course-and-location-on-class-dates",
+      "lane": "drop-off",
+      "title": "Let visitors change course and location on the class dates page",
+      "status": "open",
+      "why": "81 of 90 visits that arrived straight on the class dates page left without opening another page; 76 of the 90 were on phones.",
+      "problem": "Most visitors who arrive on the class dates page leave right away",
+      "cause": "The likely cause is that this page only shows one course and location, with no way to switch, so riders who want another can't find their dates.",
+      "kind": "change",
+      "source": "user-behavior",
+      "target": {
+        "metric": "Students marked as passing their riding course each month",
+        "window_days": 60
+      },
+      "cta": "Add course & location picks",
+      "change": "Add course and location choices above the dates, so anyone landing there can find their class.",
+      "message": "On the class dates page, add a way to change the course and the location above the list of dates. 81 of 90 visits that arrived straight on that page in the last 7 days left without opening another page. Step switch-course-and-location-on-class-dates in .lovable/north-star/next-steps.json.",
+      "journey_step": "Saw class dates",
+      "context": "Visits that came to the dates page through the course and location pages: 63 of 113 went on to /register. ChooseSchedulePage.tsx falls back to course=basic and location=ventura-county when the address has no choices, and offers other locations only when no dates exist. Keep the course naming and the Ventura-only rule for non-MTC courses from the project memory. The page's label 'Motorcyclist Training Course' also differs from the required 'Motorcycle Training Course'."
+    },
+    {
+      "id": "send-old-addresses-to-live-pages",
+      "lane": "drop-off",
+      "title": "Send old site addresses to the matching pages",
+      "status": "open",
+      "why": "22 visits in 7 days opened addresses from the old site and got a page-not-found screen.",
+      "problem": "Riders following old links and search results land on a dead page",
+      "cause": "Old addresses such as the course and schedule pages show \"Oops! Page not found\" with only a link home, so riders lose the course they came for.",
+      "kind": "change",
+      "source": "user-behavior",
+      "cta": "Redirect old addresses",
+      "change": "Send each old course, schedule and location address to its page, so riders land where they meant.",
+      "message": "Make the old site's addresses open the matching pages here instead of the not-found page: courses, schedule, locations, sign-up and login. 22 visits in the last 7 days hit those old addresses. Step send-old-addresses-to-live-pages in .lovable/north-star/next-steps.json.",
+      "journey_step": "Arrived on the site",
+      "context": "Last 7 days: visits to old paths that the app has no page for: /schedule 3, /student-information 3, /riding-courses/basic-riding-course 3, /riding-courses/intermediate-riding-clinic 2, /riding-courses/advanced-riding-clinic 2, /locations/victorville-ca 2 (from bing), /locations/ventura-ca 1 (from google), /login 2, /signup/basic 1, /courses.html 1, /irc.html 1, /faqs.html 1, /gallery 1. Map each to the closest live page (e.g. course pages to /courses with the right tab, /schedule to the booking start, /login to /employee-login). Also give the not-found page the site's menu and a link to courses."
+    },
+    {
+      "id": "deep-security-scan",
+      "lane": "launch",
+      "title": "Run a deep security scan of student registrations",
+      "status": "open",
+      "problem": "No one has checked if students' registration details are safe",
+      "cause": "Students enter ID and contact details to register and staff sign in, but no deep security scan has ever been run on the app.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Run a security scan",
+      "change": "Run a deep security scan, then close what it finds, so students' details stay private.",
+      "message": "Run a deep security scan of the app: students give ID and contact details when they register and staff sign in, and no deep scan has run yet. Step deep-security-scan in .lovable/north-star/next-steps.json.",
+      "context": "Project facts: last deep security scan: never. The registration form collects personal, address and ID information; staff use an employee login and dashboard with roles. No open Project monitoring findings."
+    },
+    {
+      "id": "home-page-riding-class-video",
+      "lane": "reach",
+      "title": "Make a short video of a riding class for the home page",
+      "status": "open",
+      "why": "195 of 342 visits that began on the home page left without opening another page.",
+      "problem": "Most first-time visitors leave the home page before seeing courses",
+      "cause": "The home page describes the classes in words and photos, so new riders can't see what a day on the range is like before they book.",
+      "kind": "feature",
+      "source": "video",
+      "cta": "Make a class video",
+      "change": "Put a short range video at the top of the home page, so new riders see what a class is like.",
+      "message": "Make a short video of what a riding class is like and put it near the top of the home page. 195 of 342 visits that began on the home page in the last 7 days left without opening another page. Step home-page-riding-class-video in .lovable/north-star/next-steps.json.",
+      "journey_step": "Arrived on the site",
+      "context": "Last 7 days: 342 visits began on /, 195 of them opened no other page, 226 of the 342 were on phones. The site has no video apart from the entrance skills video on the course picker. Use the video-router skill; a video spends credits. Keep 'Bike & helmet provided' wording and the CMSP rules from the project memory."
+    },
+    {
+      "id": "see-where-registration-stops",
+      "lane": "measurement",
+      "title": "See which registration step people stop at",
+      "status": "open",
+      "why": "68 of 82 visits that opened the registration form did not reach the confirmation page in that visit.",
+      "problem": "Most people who open the registration form don't finish it",
+      "cause": "The form has seven steps, from personal details to signing the waiver and paying, and nothing shows which step people stop at.",
+      "kind": "instrumentation",
+      "source": "user-behavior",
+      "cta": "See where people stop",
+      "change": "Count each registration step a visit reaches, so you can see which one to simplify first.",
+      "message": "Count which of the seven registration steps each visit reaches, from personal details to signing and paying, so I can see where people stop. 68 of 82 visits that opened the form in the last 7 days did not finish. Step see-where-registration-stops in .lovable/north-star/next-steps.json.",
+      "journey_step": "Opened the registration form",
+      "context": "Last 7 days: 82 visits opened /register, 14 of them reached /registration-confirmation in the same visit (19 visits reached it in all). No custom events are recorded. The app's saved registration attempts start only at the payment stage, so stops in the form sections, the registration form signing, model release and waiver are not counted. Use the user-app-events-instrumentation skill: one event per step reached."
+    }
+  ]
+}
